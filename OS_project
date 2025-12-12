@@ -1,0 +1,943 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title> Page Replacement Simulator</title>
+  <!-- Google Font -->
+  <link href="https://fonts.googleapis.com/css2?family=Consolas:wght@400;700&family=Roboto+Mono:wght@400;700&display=swap" rel="stylesheet" />
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --bg-space: #050810;
+      --bg-card: #0b1220;
+      --neon-blue: #00f7ff;
+      --neon-green: #00ff6e;
+      --neon-pink: #ff3eff;
+      --text-main: #e5f3ff;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: "Roboto Mono", monospace;
+      background: radial-gradient(circle at top, #112233 0, #050810 45%, #020309 100%);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    h1, h2, h3 {
+      margin: 0;
+      font-family: "Consolas", monospace;
+    }
+
+    .app {
+      max-width: 1300px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+
+    .title {
+      text-align: center;
+      margin-bottom: 12px;
+    }
+
+    .title h1 {
+      font-size: 2rem;
+      color: var(--neon-blue);
+      text-shadow: 0 0 10px rgba(0, 247, 255, 0.7),
+                   0 0 30px rgba(0, 247, 255, 0.3);
+    }
+
+    .title p {
+      font-size: 0.9rem;
+      color: #a8b5ff;
+    }
+
+    /* Controls */
+    .controls {
+      display: grid;
+      grid-template-columns: 2.2fr 0.7fr 0.7fr 1.1fr;
+      gap: 12px;
+      align-items: center;
+      background: linear-gradient(135deg, rgba(0, 247, 255, 0.06), rgba(0, 255, 110, 0.08));
+      padding: 14px 16px;
+      border-radius: 12px;
+      border: 1px solid rgba(0, 247, 255, 0.3);
+      box-shadow: 0 0 20px rgba(0, 247, 255, 0.25);
+      margin-bottom: 16px;
+    }
+
+    .controls-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    label {
+      font-size: 0.8rem;
+      color: var(--neon-green);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    input[type="text"],
+    input[type="number"],
+    select {
+      background: rgba(5, 10, 25, 0.9);
+      border: 1px solid rgba(0, 247, 255, 0.4);
+      color: var(--text-main);
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-family: inherit;
+      font-size: 0.9rem;
+      outline: none;
+      transition: box-shadow 0.2s, border-color 0.2s, transform 0.1s;
+    }
+
+    input:focus,
+    select:focus {
+      border-color: var(--neon-green);
+      box-shadow: 0 0 8px rgba(0, 255, 110, 0.7);
+      transform: translateY(-1px);
+    }
+
+    .slider-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--neon-green);
+    }
+
+    .slider-value {
+      font-size: 0.75rem;
+      color: var(--neon-blue);
+      text-align: right;
+    }
+
+    /* Buttons */
+    .btn-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      align-items: stretch;
+    }
+
+    .btn {
+      border: none;
+      padding: 9px 12px;
+      border-radius: 999px;
+      font-size: 0.9rem;
+      font-family: inherit;
+      cursor: pointer;
+      color: #020309;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+
+    .btn-run {
+      background: linear-gradient(120deg, #00ff6e, #00f7ff);
+      box-shadow: 0 0 12px rgba(0, 255, 110, 0.6);
+    }
+
+    .btn-random {
+      background: linear-gradient(120deg, #00f7ff, #0066ff);
+      box-shadow: 0 0 12px rgba(0, 247, 255, 0.5);
+    }
+
+    .btn-anim {
+      background: linear-gradient(120deg, #ff3eff, #ff8bff);
+      box-shadow: 0 0 12px rgba(255, 62, 255, 0.5);
+      color: #080213;
+    }
+
+    .btn::after {
+      content: "";
+      position: absolute;
+      inset: -40%;
+      background: radial-gradient(circle at top, rgba(255, 255, 255, 0.25), transparent 55%);
+      opacity: 0;
+      transform: translateY(30%);
+      transition: opacity 0.2s, transform 0.2s;
+    }
+
+    .btn:hover::after {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .btn:hover {
+      transform: translateY(-1px) scale(1.02);
+      box-shadow: 0 0 18px rgba(0, 247, 255, 0.9);
+    }
+
+    .btn:active {
+      transform: translateY(1px) scale(0.99);
+      box-shadow: 0 0 8px rgba(0, 247, 255, 0.5);
+    }
+
+    .btn[disabled] {
+      opacity: 0.4;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    /* Layout main content */
+    .content {
+      display: grid;
+      grid-template-columns: 1.3fr 1fr;
+      gap: 14px;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border-radius: 12px;
+      padding: 12px;
+      border: 1px solid rgba(0, 247, 255, 0.2);
+      box-shadow: 0 0 12px rgba(0, 0, 0, 0.6);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .card::before {
+      content: "";
+      position: absolute;
+      inset: -100px;
+      background: radial-gradient(circle at top left, rgba(0, 247, 255, 0.16), transparent 60%);
+      opacity: 0.5;
+      pointer-events: none;
+    }
+
+    .card h2 {
+      font-size: 1.1rem;
+      margin-bottom: 6px;
+      color: var(--neon-blue);
+    }
+
+    .card-sub {
+      font-size: 0.8rem;
+      color: #8fa0ff;
+      margin-bottom: 10px;
+    }
+
+    /* Simulation table */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.8rem;
+    }
+
+    thead {
+      background: linear-gradient(to right, rgba(0, 247, 255, 0.2), rgba(0, 255, 110, 0.1));
+    }
+
+    th, td {
+      border-bottom: 1px solid rgba(0, 247, 255, 0.15);
+      padding: 4px 5px;
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    .hit-row {
+      background: rgba(0, 255, 110, 0.13);
+      color: #b6ffd2;
+    }
+
+    .fault-row {
+      background: rgba(255, 62, 255, 0.12);
+      color: #ffd4ff;
+    }
+
+    .row-animate {
+      animation: slideIn 0.3s ease-out;
+    }
+
+    @keyframes slideIn {
+      from {
+        transform: translateX(-10px);
+        opacity: 0;
+      }
+      to {
+        transform: translateX(0);
+        opacity: 1;
+      }
+    }
+
+    .sim-header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+
+    .sim-info {
+      font-size: 0.8rem;
+      color: #a3ffcf;
+    }
+
+    .legend span {
+      font-size: 0.7rem;
+      margin-left: 10px;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 6px;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      border: 1px solid rgba(0, 255, 110, 0.6);
+      color: var(--neon-green);
+    }
+
+    /* Stats + Graphs */
+    .stats-table-wrap {
+      margin-bottom: 10px;
+    }
+
+    .stats-table-wrap table {
+      font-size: 0.8rem;
+    }
+
+    .graphs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .graph-card {
+      background: radial-gradient(circle at top, rgba(0, 247, 255, 0.1), rgba(5, 10, 25, 0.9));
+      border-radius: 10px;
+      padding: 6px;
+      border: 1px solid rgba(0, 247, 255, 0.25);
+      box-shadow: 0 0 10px rgba(0, 0, 0, 0.65);
+    }
+
+    .graph-card h3 {
+      font-size: 0.8rem;
+      text-align: center;
+      margin-bottom: 4px;
+      color: var(--neon-green);
+    }
+
+    canvas {
+      width: 100% !important;
+      height: 160px !important;
+    }
+
+    .best-algo {
+      font-size: 0.85rem;
+      margin-bottom: 6px;
+      color: var(--neon-blue);
+    }
+
+    .footer {
+      text-align: center;
+      font-size: 0.7rem;
+      color: #68729e;
+      margin-top: 6px;
+      opacity: 0.8;
+    }
+
+    @media (max-width: 950px) {
+      .content {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 700px) {
+      .controls {
+        grid-template-columns: 1fr;
+      }
+
+      .btn-group {
+        flex-direction: row;
+        flex-wrap: wrap;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="title">
+      <h1>🔥 Efficient Page Replacement
+Algorithm Simulator
+</h1>
+      <p>FIFO • LRU • Optimal • LFU — animated, compared & visualised in one screen</p>
+    </div>
+
+    <!-- Controls -->
+    <div class="controls">
+      <div class="controls-group">
+        <label>Reference String</label>
+        <input id="refInput" type="text" value="7 0 1 2 0 3 0 4 2 3 0 3 2" />
+      </div>
+
+      <div class="controls-group">
+        <label>Frames</label>
+        <input id="framesInput" type="number" min="1" value="3" />
+      </div>
+
+      <div class="controls-group">
+        <label>Visualize Algorithm</label>
+        <select id="algoSelect">
+          <option value="FIFO">FIFO</option>
+          <option value="LRU">LRU</option>
+          <option value="Optimal">Optimal</option>
+          <option value="LFU">LFU</option>
+        </select>
+      </div>
+
+      <div class="controls-group">
+        <label>Animation Speed (ms / step)</label>
+        <div class="slider-wrap">
+          <input id="speedRange" type="range" min="50" max="1000" value="250" />
+          <div class="slider-value"><span id="speedValue">250</span> ms</div>
+        </div>
+      </div>
+
+      <div class="btn-group">
+        <button class="btn btn-run" id="runBtn">▶ Run Simulation</button>
+        <button class="btn btn-random" id="randomBtn">🎲 Random Input</button>
+        <button class="btn btn-anim" id="animBtn" disabled>🎬 Play Animation</button>
+      </div>
+    </div>
+
+    <!-- Main content -->
+    <div class="content">
+      <!-- Simulation card -->
+      <div class="card">
+        <div class="sim-header-row">
+          <h2>📌 Simulation</h2>
+          <div class="legend">
+            <span class="badge">LIVE</span>
+            <span>✅ Hit</span>
+            <span>❌ Fault</span>
+          </div>
+        </div>
+        <div class="card-sub sim-info" id="simInfo">
+          Ready. Run a simulation.
+        </div>
+        <div class="sim-table-wrap">
+          <table>
+            <thead id="simThead"></thead>
+            <tbody id="simTbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Stats & graphs -->
+      <div class="card">
+        <h2>📊 Statistics & Visuals</h2>
+        <div class="card-sub">Compare total page faults, hits and hit ratio for each algorithm.</div>
+
+        <div class="stats-table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Algorithm</th>
+                <th>Faults</th>
+                <th>Hits</th>
+                <th>Hit Ratio</th>
+              </tr>
+            </thead>
+            <tbody id="statsTbody"></tbody>
+          </table>
+        </div>
+
+        <div class="best-algo" id="bestAlgoText">Best Algorithm: —</div>
+
+        <div class="graphs">
+          <div class="graph-card">
+            <h3>Faults (lower is better)</h3>
+            <canvas id="faultBar"></canvas>
+          </div>
+          <div class="graph-card">
+            <h3>Hits comparison</h3>
+            <canvas id="hitLine"></canvas>
+          </div>
+          <div class="graph-card">
+            <h3>Fault share</h3>
+            <canvas id="faultPie"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer">
+      OS Page Replacement Visualizer • BY LAKSHIKA AND VINAY
+    </div>
+  </div>
+
+  <script>
+    // =========================== ALGORITHMS ==============================
+    function parseRef(str) {
+      return str
+        .replace(/,/g, " ")
+        .split(/\s+/)
+        .filter(Boolean)
+        .map(Number)
+        .filter((x) => !isNaN(x));
+    }
+
+    function fifo(ref, frames) {
+      const arr = new Array(frames).fill(null);
+      let ptr = 0;
+      const steps = [];
+      let hit = 0, fault = 0;
+      ref.forEach((p, i) => {
+        let isHit = false;
+        if (arr.includes(p)) {
+          hit++;
+          isHit = true;
+        } else {
+          fault++;
+          if (arr.includes(null)) {
+            arr[arr.indexOf(null)] = p;
+          } else {
+            arr[ptr] = p;
+            ptr = (ptr + 1) % frames;
+          }
+        }
+        steps.push({ step: i + 1, page: p, frames: [...arr], hit: isHit });
+      });
+      return { name: "FIFO", steps, hit, fault };
+    }
+
+    function lru(ref, frames) {
+      const arr = new Array(frames).fill(null);
+      const used = {};
+      const steps = [];
+      let hit = 0, fault = 0;
+
+      ref.forEach((p, i) => {
+        let isHit = false;
+        if (arr.includes(p)) {
+          hit++;
+          isHit = true;
+        } else {
+          fault++;
+          if (arr.includes(null)) {
+            arr[arr.indexOf(null)] = p;
+          } else {
+            // least recently used
+            let lruPage = arr[0];
+            let minIndex = used[lruPage] ?? -1;
+            arr.forEach((page) => {
+              const idx = used[page] ?? -1;
+              if (idx < minIndex) {
+                minIndex = idx;
+                lruPage = page;
+              }
+            });
+            arr[arr.indexOf(lruPage)] = p;
+          }
+        }
+        used[p] = i;
+        steps.push({ step: i + 1, page: p, frames: [...arr], hit: isHit });
+      });
+
+      return { name: "LRU", steps, hit, fault };
+    }
+
+    function optimal(ref, frames) {
+      const arr = new Array(frames).fill(null);
+      const steps = [];
+      let hit = 0, fault = 0;
+
+      ref.forEach((p, i) => {
+        let isHit = false;
+        if (arr.includes(p)) {
+          hit++;
+          isHit = true;
+        } else {
+          fault++;
+          if (arr.includes(null)) {
+            arr[arr.indexOf(null)] = p;
+          } else {
+            const future = arr.map((page) => {
+              const idx = ref.slice(i + 1).indexOf(page);
+              return idx === -1 ? 999 : idx;
+            });
+            const replaceIndex = future.indexOf(Math.max(...future));
+            arr[replaceIndex] = p;
+          }
+        }
+        steps.push({ step: i + 1, page: p, frames: [...arr], hit: isHit });
+      });
+
+      return { name: "Optimal", steps, hit, fault };
+    }
+
+    function lfu(ref, frames) {
+      const arr = new Array(frames).fill(null);
+      const freq = {};
+      const steps = [];
+      let hit = 0, fault = 0;
+
+      ref.forEach((p, i) => {
+        freq[p] = (freq[p] || 0) + 1;
+        let isHit = false;
+
+        if (arr.includes(p)) {
+          hit++;
+          isHit = true;
+        } else {
+          fault++;
+          if (arr.includes(null)) {
+            arr[arr.indexOf(null)] = p;
+          } else {
+            let least = arr[0];
+            let leastFreq = freq[least] ?? 0;
+            arr.forEach((page) => {
+              const fr = freq[page] ?? 0;
+              if (fr < leastFreq) {
+                leastFreq = fr;
+                least = page;
+              }
+            });
+            arr[arr.indexOf(least)] = p;
+          }
+        }
+        steps.push({ step: i + 1, page: p, frames: [...arr], hit: isHit });
+      });
+
+      return { name: "LFU", steps, hit, fault };
+    }
+
+    const ALGO_FUNCS = { FIFO: fifo, LRU: lru, Optimal: optimal, LFU: lfu };
+
+    // =========================== STATE ==============================
+    let results = {};
+    let animIndex = 0;
+    let animTimer = null;
+    let currentAlgo = "FIFO";
+
+    // Chart instances
+    let faultBarChart = null;
+    let hitLineChart = null;
+    let faultPieChart = null;
+
+    // =========================== DOM ELEMENTS =======================
+    const refInput = document.getElementById("refInput");
+    const framesInput = document.getElementById("framesInput");
+    const algoSelect = document.getElementById("algoSelect");
+    const speedRange = document.getElementById("speedRange");
+    const speedValue = document.getElementById("speedValue");
+
+    const runBtn = document.getElementById("runBtn");
+    const randomBtn = document.getElementById("randomBtn");
+    const animBtn = document.getElementById("animBtn");
+
+    const simInfo = document.getElementById("simInfo");
+    const simThead = document.getElementById("simThead");
+    const simTbody = document.getElementById("simTbody");
+
+    const statsTbody = document.getElementById("statsTbody");
+    const bestAlgoText = document.getElementById("bestAlgoText");
+
+    // =========================== HELPERS ============================
+    speedRange.addEventListener("input", () => {
+      speedValue.textContent = speedRange.value;
+    });
+
+    randomBtn.addEventListener("click", () => {
+      const len = Math.floor(Math.random() * 8) + 10; // 10–17
+      const arr = Array.from({ length: len }, () => Math.floor(Math.random() * 10));
+      refInput.value = arr.join(" ");
+      simInfo.textContent = `Random reference generated (${len} pages).`;
+    });
+
+    runBtn.addEventListener("click", () => {
+      const ref = parseRef(refInput.value);
+      const frames = parseInt(framesInput.value, 10);
+
+      if (!ref.length || isNaN(frames) || frames <= 0) {
+        alert("Please enter a valid reference string and positive number of frames.");
+        return;
+      }
+
+      // compute all algorithms
+      results = {};
+      for (const [name, func] of Object.entries(ALGO_FUNCS)) {
+        results[name] = func(ref, frames);
+      }
+
+      currentAlgo = algoSelect.value || "FIFO";
+      buildStats();
+      buildCharts();
+      prepareSimulation();
+      simInfo.textContent = `Simulation ready. Visualizing ${currentAlgo} with ${frames} frames on ${ref.length} pages.`;
+      animBtn.disabled = false;
+      animBtn.textContent = "🎬 Play Animation";
+
+      if (animTimer) {
+        clearInterval(animTimer);
+        animTimer = null;
+      }
+    });
+
+    animBtn.addEventListener("click", () => {
+      if (!results || !Object.keys(results).length) return;
+
+      if (animTimer) {
+        clearInterval(animTimer);
+        animTimer = null;
+        animBtn.textContent = "🎬 Play Animation";
+        simInfo.textContent = "Animation paused.";
+      } else {
+        currentAlgo = algoSelect.value || "FIFO";
+        prepareSimulation(); // restart
+        startAnimation();
+        animBtn.textContent = "⏸ Pause Animation";
+      }
+    });
+
+    algoSelect.addEventListener("change", () => {
+      if (!results || !Object.keys(results).length) return;
+      currentAlgo = algoSelect.value;
+      prepareSimulation();
+      simInfo.textContent = `Switched visualization to ${currentAlgo}. Click Play Animation to see step-by-step.`;
+    });
+
+    function prepareSimulation() {
+      if (!results[currentAlgo]) return;
+      const steps = results[currentAlgo].steps;
+      if (!steps.length) return;
+
+      // table header
+      simThead.innerHTML = "";
+      simTbody.innerHTML = "";
+      const framesCount = steps[0].frames.length;
+      const tr = document.createElement("tr");
+
+      const thStep = document.createElement("th");
+      thStep.textContent = "Step";
+      tr.appendChild(thStep);
+
+      const thPage = document.createElement("th");
+      thPage.textContent = "Page";
+      tr.appendChild(thPage);
+
+      for (let i = 0; i < framesCount; i++) {
+        const th = document.createElement("th");
+        th.textContent = `F${i + 1}`;
+        tr.appendChild(th);
+      }
+
+      simThead.appendChild(tr);
+      animIndex = 0;
+    }
+
+    function startAnimation() {
+      if (animTimer) clearInterval(animTimer);
+      simTbody.innerHTML = "";
+      animIndex = 0;
+      const steps = results[currentAlgo].steps;
+      const total = steps.length;
+      const speed = parseInt(speedRange.value, 10);
+
+      animTimer = setInterval(() => {
+        if (animIndex >= total) {
+          clearInterval(animTimer);
+          animTimer = null;
+          animBtn.textContent = "🎬 Play Animation";
+          simInfo.textContent = `Animation finished for ${currentAlgo}.`;
+          return;
+        }
+
+        const rowData = steps[animIndex];
+        const tr = document.createElement("tr");
+        tr.classList.add("row-animate");
+        tr.classList.add(rowData.hit ? "hit-row" : "fault-row");
+
+        const tdStep = document.createElement("td");
+        tdStep.textContent = rowData.step;
+        tr.appendChild(tdStep);
+
+        const tdPage = document.createElement("td");
+        tdPage.textContent = rowData.page;
+        tr.appendChild(tdPage);
+
+        rowData.frames.forEach((f) => {
+          const td = document.createElement("td");
+          td.textContent = f === null ? "-" : f;
+          tr.appendChild(td);
+        });
+
+        simTbody.appendChild(tr);
+        simTbody.parentElement.scrollTop = simTbody.parentElement.scrollHeight;
+
+        simInfo.textContent = `Algorithm: ${currentAlgo} | Step ${rowData.step} / ${total} | ${
+          rowData.hit ? "✅ Hit" : "❌ Fault"
+        }`;
+        animIndex++;
+      }, speed);
+    }
+
+    // =========================== STATS ============================
+    function buildStats() {
+      statsTbody.innerHTML = "";
+      let bestAlgo = null;
+      let bestFault = Infinity;
+
+      for (const [name, res] of Object.entries(results)) {
+        const tr = document.createElement("tr");
+        const total = res.hit + res.fault;
+        const ratio = total ? (res.hit / total).toFixed(3) : "0.000";
+
+        const tdName = document.createElement("td");
+        tdName.textContent = name;
+        tr.appendChild(tdName);
+
+        const tdFault = document.createElement("td");
+        tdFault.textContent = res.fault;
+        tr.appendChild(tdFault);
+
+        const tdHit = document.createElement("td");
+        tdHit.textContent = res.hit;
+        tr.appendChild(tdHit);
+
+        const tdRatio = document.createElement("td");
+        tdRatio.textContent = ratio;
+        tr.appendChild(tdRatio);
+
+        statsTbody.appendChild(tr);
+
+        if (res.fault < bestFault) {
+          bestFault = res.fault;
+          bestAlgo = name;
+        }
+      }
+
+      bestAlgoText.textContent =
+        bestAlgo != null
+          ? `Best Algorithm (min faults): ${bestAlgo} → ${bestFault} faults`
+          : "Best Algorithm: —";
+    }
+
+    // =========================== GRAPHS ============================
+    function buildCharts() {
+      const labels = Object.keys(results);
+      const faults = labels.map((k) => results[k].fault);
+      const hits = labels.map((k) => results[k].hit);
+
+      // Fault bar
+      const faultCtx = document.getElementById("faultBar").getContext("2d");
+      if (faultBarChart) faultBarChart.destroy();
+      faultBarChart = new Chart(faultCtx, {
+        type: "bar",
+        data: {
+          labels,
+          datasets: [
+            {
+              label: "Faults",
+              data: faults,
+              borderWidth: 1,
+              backgroundColor: ["#00ff6eaa", "#00f7ffaa", "#ff3effaa", "#ffaa00aa"],
+              borderColor: "#00f7ff",
+            },
+          ],
+        },
+        options: {
+          plugins: { legend: { display: false } },
+          scales: {
+            x: {
+              ticks: { color: "#cbe8ff" },
+              grid: { display: false },
+            },
+            y: {
+              ticks: { color: "#cbe8ff" },
+              grid: { color: "rgba(0,247,255,0.25)" },
+            },
+          },
+        },
+      });
+
+      // Hit line
+      const hitCtx = document.getElementById("hitLine").getContext("2d");
+      if (hitLineChart) hitLineChart.destroy();
+      hitLineChart = new Chart(hitCtx, {
+        type: "line",
+        data: {
+          labels,
+          datasets: [
+            {
+              label: "Hits",
+              data: hits,
+              borderColor: "#00ff6e",
+              backgroundColor: "rgba(0,255,110,0.2)",
+              pointBackgroundColor: "#00f7ff",
+              pointRadius: 4,
+              tension: 0.3,
+            },
+          ],
+        },
+        options: {
+          plugins: { legend: { display: false } },
+          scales: {
+            x: {
+              ticks: { color: "#cbe8ff" },
+              grid: { color: "rgba(0,247,255,0.15)" },
+            },
+            y: {
+              ticks: { color: "#cbe8ff" },
+              grid: { color: "rgba(0,247,255,0.25)" },
+            },
+          },
+        },
+      });
+
+      // Fault pie
+      const pieCtx = document.getElementById("faultPie").getContext("2d");
+      if (faultPieChart) faultPieChart.destroy();
+      faultPieChart = new Chart(pieCtx, {
+        type: "pie",
+        data: {
+          labels,
+          datasets: [
+            {
+              data: faults,
+              backgroundColor: ["#00ff6eaa", "#00f7ffaa", "#ff3effaa", "#ffaa00aa"],
+              borderColor: "#050810",
+              borderWidth: 1,
+            },
+          ],
+        },
+        options: {
+          plugins: {
+            legend: {
+              labels: {
+                color: "#e5f3ff",
+                font: { size: 10 },
+              },
+            },
+          },
+        },
+      });
+    }
+
+    // Initial speed text
+    speedValue.textContent = speedRange.value;
+  </script>
+</body>
+</html>
